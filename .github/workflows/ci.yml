@@ -50,14 +50,6 @@ jobs:
           --skip test_report_request_to_bytes_checksum
           --skip test_packet_type_validation
 
-      # ---------- Connectivity check to wip.ncc.onl ----------
-      - name: DNS resolve wip.ncc.onl
-        run: |
-          getent hosts wip.ncc.onl || nslookup wip.ncc.onl
-      - name: HTTP(S) reachability to wip.ncc.onl
-        continue-on-error: true
-        run: |
-          (curl -I --max-time 10 --fail https://wip.ncc.onl || curl -I --max-time 10 --fail http://wip.ncc.onl)
 
       # ---------- Python: install client library and roundtrip test ----------
       - name: Setup Python
@@ -68,16 +60,21 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install .
-      - name: Python roundtrip to wip.ncc.onl
+      - name: Start mock WIP server (4109/4110/4111)
+        run: |
+          nohup python3 python/tools/mock_wip_server.py > mock-wip.log 2>&1 &
+          sleep 2
+          cat mock-wip.log
+      - name: Python roundtrip to 127.0.0.1
         env:
-          WEATHER_SERVER_HOST: wip.ncc.onl
+          WEATHER_SERVER_HOST: 127.0.0.1
           WEATHER_SERVER_PORT: '4110'
         run: |
           python - <<'PY'
           import os, sys, time
           from WIPClientPy import Client
 
-          host = os.getenv("WEATHER_SERVER_HOST", "wip.ncc.onl")
+          host = os.getenv("WEATHER_SERVER_HOST", "127.0.0.1")
           port = int(os.getenv("WEATHER_SERVER_PORT", "4110"))
 
           def try_once():
@@ -99,14 +96,14 @@ jobs:
 
       - name: Python direct test to Location Server (4109)
         env:
-          LOCATION_RESOLVER_HOST: wip.ncc.onl
+          LOCATION_RESOLVER_HOST: 127.0.0.1
           LOCATION_RESOLVER_PORT: '4109'
         run: |
           python - <<'PY'
           import os, sys, time
           from WIPCommonPy.clients.location_client import LocationClient
 
-          host = os.getenv("LOCATION_RESOLVER_HOST", "wip.ncc.onl")
+          host = os.getenv("LOCATION_RESOLVER_HOST", "127.0.0.1")
           port = int(os.getenv("LOCATION_RESOLVER_PORT", "4109"))
 
           def try_once():
@@ -128,14 +125,14 @@ jobs:
 
       - name: Python direct test to Query Server (4111)
         env:
-          QUERY_GENERATOR_HOST: wip.ncc.onl
+          QUERY_GENERATOR_HOST: 127.0.0.1
           QUERY_GENERATOR_PORT: '4111'
         run: |
           python - <<'PY'
           import os, sys, time
           from WIPCommonPy.clients.query_client import QueryClient
 
-          host = os.getenv("QUERY_GENERATOR_HOST", "wip.ncc.onl")
+          host = os.getenv("QUERY_GENERATOR_HOST", "127.0.0.1")
           port = int(os.getenv("QUERY_GENERATOR_PORT", "4111"))
 
           def try_once():
@@ -156,6 +153,10 @@ jobs:
           PY
 
       - name: Python client direct coords flow (Location->Query)
+        env:
+          WEATHER_SERVER_HOST: 127.0.0.1
+          LOCATION_RESOLVER_HOST: 127.0.0.1
+          QUERY_GENERATOR_HOST: 127.0.0.1
         run: |
           python - <<'PY'
           import sys, time
@@ -172,16 +173,16 @@ jobs:
           PY
 
 
-      # ---------- C++: roundtrip test to wip.ncc.onl ----------
-      - name: C++ roundtrip to wip.ncc.onl
+      # ---------- C++: roundtrip test to mock server ----------
+      - name: C++ roundtrip to 127.0.0.1
         run: |
           set -e
           exe=$(find build/cpp -type f \( -name 'wip_packet_roundtrip' -o -name 'wip_packet_roundtrip*' \) -perm -111 | head -n1)
           echo "Using C++ roundtrip binary: $exe"
           retry() {
-            "$exe" --host wip.ncc.onl --port 4110 --area 130010 && return 0
+            "$exe" --host 127.0.0.1 --port 4110 --area 130010 && return 0
             sleep 1
-            "$exe" --host wip.ncc.onl --port 4110 --area 130010
+            "$exe" --host 127.0.0.1 --port 4110 --area 130010
           }
           retry
 
@@ -191,9 +192,9 @@ jobs:
           exe=$(find build/cpp -type f \( -name 'wip_packet_roundtrip' -o -name 'wip_packet_roundtrip*' \) -perm -111 | head -n1)
           echo "Using C++ roundtrip binary: $exe"
           retry() {
-            "$exe" --host wip.ncc.onl --port 4109 --coords 35.6812 139.7671 && return 0
+            "$exe" --host 127.0.0.1 --port 4109 --coords 35.6812 139.7671 && return 0
             sleep 1
-            "$exe" --host wip.ncc.onl --port 4109 --coords 35.6812 139.7671
+            "$exe" --host 127.0.0.1 --port 4109 --coords 35.6812 139.7671
           }
           retry
 
@@ -203,15 +204,15 @@ jobs:
           exe=$(find build/cpp -type f \( -name 'wip_packet_roundtrip' -o -name 'wip_packet_roundtrip*' \) -perm -111 | head -n1)
           echo "Using C++ roundtrip binary: $exe"
           retry() {
-            "$exe" --host wip.ncc.onl --port 4111 --area 130010 && return 0
+            "$exe" --host 127.0.0.1 --port 4111 --area 130010 && return 0
             sleep 1
-            "$exe" --host wip.ncc.onl --port 4111 --area 130010
+            "$exe" --host 127.0.0.1 --port 4111 --area 130010
           }
           retry
 
 
-      # ---------- Rust: roundtrip test to wip.ncc.onl ----------
-      - name: Rust roundtrip to wip.ncc.onl
+      # ---------- Rust: roundtrip test to mock server ----------
+      - name: Rust roundtrip to 127.0.0.1
         working-directory: Rust
         env:
           RUSTFLAGS: -Awarnings
@@ -219,7 +220,7 @@ jobs:
           set -e
           HOST_IP=$(python - <<'PY'
           import socket
-          print(socket.gethostbyname('wip.ncc.onl'))
+          print(socket.gethostbyname('127.0.0.1'))
           PY
           )
           retry() {
@@ -237,7 +238,7 @@ jobs:
           set -e
           HOST_IP=$(python - <<'PY'
           import socket
-          print(socket.gethostbyname('wip.ncc.onl'))
+          print(socket.gethostbyname('127.0.0.1'))
           PY
           )
           retry() {
@@ -255,7 +256,7 @@ jobs:
           set -e
           HOST_IP=$(python - <<'PY'
           import socket
-          print(socket.gethostbyname('wip.ncc.onl'))
+          print(socket.gethostbyname('127.0.0.1'))
           PY
           )
           # Ensure LocationClient uses an IP (SocketAddr::parse requires IP literal)
@@ -310,14 +311,6 @@ jobs:
           --skip test_report_request_to_bytes_checksum
           --skip test_packet_type_validation
 
-      # ---------- Connectivity check to wip.ncc.onl ----------
-      - name: DNS resolve wip.ncc.onl (Windows)
-        run: |
-          nslookup wip.ncc.onl
-      - name: HTTP(S) reachability to wip.ncc.onl (Windows)
-        continue-on-error: true
-        run: |
-          (curl -I --max-time 10 --fail https://wip.ncc.onl || curl -I --max-time 10 --fail http://wip.ncc.onl)
 
       # ---------- Python: install client library and roundtrip test ----------
       - name: Setup Python (Windows)
@@ -328,16 +321,22 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install .
-      - name: Python roundtrip to wip.ncc.onl (Windows)
+      - name: Start mock WIP server (4109/4110/4111) (Windows)
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList 'python/tools/mock_wip_server.py' -WindowStyle Hidden -RedirectStandardOutput mock-wip.log -RedirectStandardError mock-wip.err.log
+          Start-Sleep -Seconds 2
+          Get-Content mock-wip.log
+      - name: Python roundtrip to 127.0.0.1 (Windows)
         env:
-          WEATHER_SERVER_HOST: wip.ncc.onl
+          WEATHER_SERVER_HOST: 127.0.0.1
           WEATHER_SERVER_PORT: '4110'
         run: |
           python - <<'PY'
           import os, sys, time
           from WIPClientPy import Client
 
-          host = os.getenv("WEATHER_SERVER_HOST", "wip.ncc.onl")
+          host = os.getenv("WEATHER_SERVER_HOST", "127.0.0.1")
           port = int(os.getenv("WEATHER_SERVER_PORT", "4110"))
 
           def try_once():
@@ -359,14 +358,14 @@ jobs:
 
       - name: Python direct test to Location Server (4109) (Windows)
         env:
-          LOCATION_RESOLVER_HOST: wip.ncc.onl
+          LOCATION_RESOLVER_HOST: 127.0.0.1
           LOCATION_RESOLVER_PORT: '4109'
         run: |
           python - <<'PY'
           import os, sys, time
           from WIPCommonPy.clients.location_client import LocationClient
 
-          host = os.getenv("LOCATION_RESOLVER_HOST", "wip.ncc.onl")
+          host = os.getenv("LOCATION_RESOLVER_HOST", "127.0.0.1")
           port = int(os.getenv("LOCATION_RESOLVER_PORT", "4109"))
 
           def try_once():
@@ -388,14 +387,14 @@ jobs:
 
       - name: Python direct test to Query Server (4111) (Windows)
         env:
-          QUERY_GENERATOR_HOST: wip.ncc.onl
+          QUERY_GENERATOR_HOST: 127.0.0.1
           QUERY_GENERATOR_PORT: '4111'
         run: |
           python - <<'PY'
           import os, sys, time
           from WIPCommonPy.clients.query_client import QueryClient
 
-          host = os.getenv("QUERY_GENERATOR_HOST", "wip.ncc.onl")
+          host = os.getenv("QUERY_GENERATOR_HOST", "127.0.0.1")
           port = int(os.getenv("QUERY_GENERATOR_PORT", "4111"))
 
           def try_once():
@@ -416,6 +415,10 @@ jobs:
           PY
 
       - name: Python client direct coords flow (Windows)
+        env:
+          WEATHER_SERVER_HOST: 127.0.0.1
+          LOCATION_RESOLVER_HOST: 127.0.0.1
+          QUERY_GENERATOR_HOST: 127.0.0.1
         run: |
           python - <<'PY'
           from WIPClientPy import Client
@@ -430,8 +433,8 @@ jobs:
           PY
 
 
-      # ---------- C++: roundtrip test to wip.ncc.onl (Windows) ----------
-      - name: C++ roundtrip to wip.ncc.onl (Windows)
+      # ---------- C++: roundtrip test to mock server (Windows) ----------
+      - name: C++ roundtrip to 127.0.0.1 (Windows)
         run: |
           set -e
           exe=$(find build/cpp -iname 'wip_packet_roundtrip*.exe' -type f | head -n1)
@@ -441,9 +444,9 @@ jobs:
           fi
           echo "Using C++ roundtrip binary: $exe"
           retry() {
-            "$exe" --host wip.ncc.onl --port 4110 --area 130010 && return 0
+            "$exe" --host 127.0.0.1 --port 4110 --area 130010 && return 0
             sleep 1
-            "$exe" --host wip.ncc.onl --port 4110 --area 130010
+            "$exe" --host 127.0.0.1 --port 4110 --area 130010
           }
           retry
 
@@ -456,9 +459,9 @@ jobs:
           fi
           echo "Using C++ roundtrip binary: $exe"
           retry() {
-            "$exe" --host wip.ncc.onl --port 4109 --coords 35.6812 139.7671 && return 0
+            "$exe" --host 127.0.0.1 --port 4109 --coords 35.6812 139.7671 && return 0
             sleep 1
-            "$exe" --host wip.ncc.onl --port 4109 --coords 35.6812 139.7671
+            "$exe" --host 127.0.0.1 --port 4109 --coords 35.6812 139.7671
           }
           retry
 
@@ -471,15 +474,15 @@ jobs:
           fi
           echo "Using C++ roundtrip binary: $exe"
           retry() {
-            "$exe" --host wip.ncc.onl --port 4111 --area 130010 && return 0
+            "$exe" --host 127.0.0.1 --port 4111 --area 130010 && return 0
             sleep 1
-            "$exe" --host wip.ncc.onl --port 4111 --area 130010
+            "$exe" --host 127.0.0.1 --port 4111 --area 130010
           }
           retry
 
 
-      # ---------- Rust: roundtrip test to wip.ncc.onl (Windows) ----------
-      - name: Rust roundtrip to wip.ncc.onl (Windows)
+      # ---------- Rust: roundtrip test to mock server (Windows) ----------
+      - name: Rust roundtrip to 127.0.0.1 (Windows)
         working-directory: Rust
         env:
           RUSTFLAGS: -Awarnings
@@ -487,7 +490,7 @@ jobs:
           set -e
           HOST_IP=$(python - <<'PY'
           import socket
-          print(socket.gethostbyname('wip.ncc.onl'))
+          print(socket.gethostbyname('127.0.0.1'))
           PY
           )
           retry() {
@@ -505,7 +508,7 @@ jobs:
           set -e
           HOST_IP=$(python - <<'PY'
           import socket
-          print(socket.gethostbyname('wip.ncc.onl'))
+          print(socket.gethostbyname('127.0.0.1'))
           PY
           )
           retry() {
@@ -523,7 +526,7 @@ jobs:
           set -e
           HOST_IP=$(python - <<'PY'
           import socket
-          print(socket.gethostbyname('wip.ncc.onl'))
+          print(socket.gethostbyname('127.0.0.1'))
           PY
           )
           export LOCATION_SERVER_HOST="$HOST_IP"
