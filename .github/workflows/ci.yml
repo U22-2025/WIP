@@ -332,6 +332,8 @@ jobs:
           WEATHER_SERVER_HOST: 127.0.0.1
           WEATHER_SERVER_PORT: '4110'
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           python - <<'PY'
           import os, sys, time
           from WIPClientPy import Client
@@ -361,6 +363,8 @@ jobs:
           LOCATION_RESOLVER_HOST: 127.0.0.1
           LOCATION_RESOLVER_PORT: '4109'
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           python - <<'PY'
           import os, sys, time
           from WIPCommonPy.clients.location_client import LocationClient
@@ -390,6 +394,8 @@ jobs:
           QUERY_GENERATOR_HOST: 127.0.0.1
           QUERY_GENERATOR_PORT: '4111'
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           python - <<'PY'
           import os, sys, time
           from WIPCommonPy.clients.query_client import QueryClient
@@ -420,6 +426,8 @@ jobs:
           LOCATION_RESOLVER_HOST: 127.0.0.1
           QUERY_GENERATOR_HOST: 127.0.0.1
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           python - <<'PY'
           from WIPClientPy import Client
           c = Client(debug=False)
@@ -436,6 +444,8 @@ jobs:
       # ---------- C++: roundtrip test to mock server (Windows) ----------
       - name: C++ roundtrip to 127.0.0.1 (Windows)
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           set -e
           exe=$(find build/cpp -iname 'wip_packet_roundtrip*.exe' -type f | head -n1)
           if [ -z "$exe" ]; then
@@ -452,6 +462,8 @@ jobs:
 
       - name: C++ direct test to Location Server (4109) (Windows)
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           set -e
           exe=$(find build/cpp -iname 'wip_packet_roundtrip*.exe' -type f | head -n1)
           if [ -z "$exe" ]; then
@@ -467,6 +479,8 @@ jobs:
 
       - name: C++ direct test to Query Server (4111) (Windows)
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           set -e
           exe=$(find build/cpp -iname 'wip_packet_roundtrip*.exe' -type f | head -n1)
           if [ -z "$exe" ]; then
@@ -487,6 +501,8 @@ jobs:
         env:
           RUSTFLAGS: -Awarnings
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           set -e
           HOST_IP=$(python - <<'PY'
           import socket
@@ -505,6 +521,8 @@ jobs:
         env:
           RUSTFLAGS: -Awarnings
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           set -e
           HOST_IP=$(python - <<'PY'
           import socket
@@ -523,6 +541,8 @@ jobs:
         env:
           RUSTFLAGS: -Awarnings
         run: |
+          (python python/tools/mock_wip_server.py > mock-wip.log 2>&1 &)
+          sleep 1
           set -e
           HOST_IP=$(python - <<'PY'
           import socket
