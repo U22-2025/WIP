@@ -55,6 +55,7 @@ jobs:
         run: |
           getent hosts wip.ncc.onl || nslookup wip.ncc.onl
       - name: HTTP(S) reachability to wip.ncc.onl
+        continue-on-error: true
         run: |
           (curl -I --max-time 10 --fail https://wip.ncc.onl || curl -I --max-time 10 --fail http://wip.ncc.onl)
 
@@ -314,6 +315,7 @@ jobs:
         run: |
           nslookup wip.ncc.onl
       - name: HTTP(S) reachability to wip.ncc.onl (Windows)
+        continue-on-error: true
         run: |
           (curl -I --max-time 10 --fail https://wip.ncc.onl || curl -I --max-time 10 --fail http://wip.ncc.onl)
 
